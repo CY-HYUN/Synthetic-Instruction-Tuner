@@ -21,11 +21,11 @@ A complete low-cost LLM fine-tuning pipeline built on Google Colab: generate 1,5
 
 \*Percentages as PEFT counted them on the 4-bit-loaded model; LoRA is about 0.38% of the full 3.2B Llama-3.2-3B. Sources: `evaluation/metrics/{lora,prompt_tuning,dpo}_metrics.json` (memory, time, throughput) and `models/{sft,dpo,prompt_tuning}/final/training_config.json` (losses). Step counts cross-check the data: 900 SFT samples x 3 epochs / effective batch 24 = 114 recorded steps; 540 DPO pairs / effective batch 16 = 34 recorded steps.
 
-What the table does not have: the validation loss of the base model with no adapter was not measured, so the losses compare the methods with each other, not with the untuned model. Each method was trained once (one seed).
+What the table does not have: the validation loss of the base model with no adapter was not measured, so the losses compare the methods with each other, not with the untuned model. Each method was trained once (one seed). The retrain below fills both gaps.
 
 **What the numbers say:**
 
-- **LoRA reached 5.5x lower validation loss than Prompt Tuning (0.54 vs 2.98)** on identical data and hardware, with a 198x larger adapter budget. One run per method, and the two arms used their own learning rates (2e-4 for LoRA, 3e-4 for Prompt Tuning).
+- **Re-trained on a de-duplicated split, three seeds each, LoRA cut validation perplexity from 3.02 (base model, no adapter) to 1.98.** Prompt Tuning ended worse than the base (3.62) in all three runs. The 0.54 vs 2.98 in the table above is the original single run. 82 of its 100 validation pairs were also in training, and the two notebooks scored loss differently (Prompt Tuning counted padding), so it is not a like-for-like comparison. Details in the next section.
 - **Single-epoch DPO trained in ~2 minutes at 4.7 GB peak memory** (540 training pairs, beta=0.1). Held-out DPO loss reached 0.55, down from the 0.693 (ln 2) it starts at when the policy equals the reference. This is a preference loss, not comparable to SFT's 0.54 cross-entropy.
 - **Data pipeline is fully materialized in-repo**: 1,500 generated pairs → 1,258 passed the 6-filter QC (83.9% pass rate, mean quality score 0.88) → top 1,000 kept → 600 preference pairs whose reward margins (mean 1.78, min 0.53) all clear the 0.5 selection gate.
 - **Fine-tuning changed response behavior** (measured over the 10 qualitative probes in `evaluation/results/evaluation_summary.json`): DPO responses are +21% longer (139.6 vs 115.8 words), use +67% more unique words, and pack content into 36% fewer sentences (counted as `.`, `!`, `?` marks) than the base model.
@@ -33,6 +33,24 @@ What the table does not have: the validation loss of the base model with no adap
 ![Efficiency comparison](./evaluation/figures/efficiency_comparison.png)
 
 *Parameter, memory, speed, and loss comparison across methods, generated from the committed metrics files.*
+
+### Re-trained on a de-duplicated split (November 2026)
+
+The 1,000 kept pairs hold only 534 distinct instructions, and the original 900/100 split put 82 of the 100 validation pairs in training as well. The two training notebooks also scored loss differently: notebook 05 (LoRA) counted the text's own tokens, notebook 05b (Prompt Tuning) padded every example to 2,048 tokens and counted the padding too (`evaluation/results/unseen_pairs_2026-11-23.json`).
+
+`scripts/retrain_dedup_split.py` fixes both. 100 instructions go to validation (one row each, split seed 42) and every training row with one of them is dropped, leaving 815 training rows and no shared instruction. Both methods train three times (seeds 0, 1, 2) with the original learning rates, the model after the last epoch is scored with no checkpoint picked on validation, and the base model with no adapter is scored on the same 100 rows. One loss definition for all: the text's own tokens, token-weighted.
+
+| Model | Training runs | Val loss, mean (sd) | Perplexity |
+|---|---|---|---|
+| Base model, no adapter | none | 1.105 | 3.02 |
+| **LoRA** (r=8) | 3 | **0.682** (0.002) | **1.98** |
+| Prompt Tuning (20 tokens) | 3 | 1.288 (0.024) | 3.62 |
+
+Free Colab T4, 4-bit NF4 base with FP16 compute (the original runs used an A100 with BF16). Source: `evaluation/results/retrain_dedup_split_2026-11-27.json`.
+
+- LoRA's three runs nearly coincide, so the gain over the base model is not seed luck.
+- Prompt Tuning was worse than the untuned base in every run. In the seed-2 run, its training loss (mean 1.255) also stayed above the base model's validation loss (1.105), so this is not overfitting. In this setup (20 random-init virtual tokens, learning rate 3e-4, 3 epochs) it never reached the base model's level. Other inits and learning rates were not tried.
+- The loss ratio between the two methods is 1.9x, not the 5.5x the original run suggested.
 
 ### Not measured: standard benchmarks
 
@@ -144,7 +162,7 @@ Synthetic-Instruction-Tuner/
 
 ## Key Findings
 
-1. **Adapter capacity dominated at 3B scale.** Prompt Tuning's 61K parameters could not fit the instruction distribution (val loss 2.98 vs LoRA's 0.54) over the same 114 optimizer steps (18.8 vs 8.2 min wall-clock). On this data, LoRA's extra 12.1M parameters were worth it; with one run per method, the size of the gap is a single observation.
+1. **Adapter capacity dominated at 3B scale.** Prompt Tuning's 61K parameters could not fit the instruction distribution. On the de-duplicated split it ended worse than the untuned base in all three seeds (perplexity 3.62 vs 3.02), while LoRA reached 1.98 with a run-to-run loss sd of 0.002. On this data, LoRA's extra 12.1M parameters were worth it.
 2. **DPO is cheap once you have SFT.** One epoch over 540 preference pairs took 34 optimizer steps (~2 min) and the lowest peak memory of all three methods (4.7 GB with 4-bit dual-model loading). Its 0.55 is DPO loss on 60 held-out pairs, a different quantity from SFT's 0.54 cross-entropy.
 3. **The margin gate was enforced.** Requiring reward margin ≥ 0.5 yielded pairs with mean margin 1.78, and the committed `preference_data.json` shows a minimum margin of 0.53. Rejected candidates were not kept, so how much the gate changed the data is not measured.
 4. **Rule-based filters found the main failure mode of synthetic data.** 83.9% of Magpie outputs passed six interpretable filters; the dominant failure mode was phrase repetition (156 of 242 failures), not toxicity (5). Whether training on unfiltered data would have scored worse was not tested.

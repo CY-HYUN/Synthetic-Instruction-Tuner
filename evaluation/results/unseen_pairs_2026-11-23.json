@@ -1,0 +1,65 @@
+{
+ "what": "Validation loss of the committed SFT adapters, split into the 82 validation pairs that also sit in training and the 18 that do not, under the two loss definitions the training notebooks used (scripts/eval_unseen_pairs.py)",
+ "run": {
+  "date": "2026-11-23 22:52-23:04 Paris",
+  "where": "Google Colab free tier, Tesla T4, 4-bit NF4 base with FP16 compute (the recorded runs used BF16 on an A100)",
+  "base_model": "unsloth/Llama-3.2-3B (weight files byte-identical to meta-llama/Llama-3.2-3B by LFS sha256; the account has no access to the gated meta-llama repo)",
+  "tokenizer": "models/sft/final (saved with the training run)",
+  "provenance": "numbers copied from the Colab cell output (printed with full precision); the eval_unseen_pairs.json written in Colab was not downloaded"
+ },
+ "definitions": {
+  "real": "loss over the text's own tokens, padding masked (notebook 05, SFTTrainer collator)",
+  "padded": "every example padded to 2048 with padding kept in the labels (notebook 05b, DefaultDataCollator)",
+  "trainer_eval_loss": "Trainer-style: token-mean of each sequential batch of 12, averaged per example",
+  "all_100 / overlap_82 / unseen_18": "token-weighted mean over that subset"
+ },
+ "recorded": {
+  "lora_real": 0.540707528591156,
+  "prompt_tuning_padded": 2.979475975036621
+ },
+ "results": {
+  "lora/real": {
+   "trainer_eval_loss": 0.5430514070195861,
+   "all_100": 0.5378387904695946,
+   "overlap_82": 0.5288631717521552,
+   "unseen_18": 0.5822023581430528
+  },
+  "lora/padded": {
+   "trainer_eval_loss": 10.011391680279067,
+   "all_100": 10.011391680279067,
+   "overlap_82": 9.955311889350268,
+   "unseen_18": 10.266866283399148
+  },
+  "prompt_tuning/real": {
+   "trainer_eval_loss": 1.4265057076136978,
+   "all_100": 1.413027305203599,
+   "overlap_82": 1.4106811792674658,
+   "unseen_18": 1.4246234435885634
+  },
+  "prompt_tuning/padded": {
+   "trainer_eval_loss": 3.00400381322133,
+   "all_100": 3.00400381322133,
+   "overlap_82": 3.0000656407735664,
+   "unseen_18": 3.0219443765944742
+  },
+  "base_no_adapter/real": {
+   "trainer_eval_loss": 1.038195746355554,
+   "all_100": 1.027554399665067,
+   "overlap_82": 1.0256412401736303,
+   "unseen_18": 1.0370105255559,
+   "note": "same Colab session 2026-11-23 ~23:31, same functions (eval_unseen_pairs.score/subset); unseen_18 copied to 13 digits (the screen cut the rest)"
+  }
+ },
+ "calibration": {
+  "lora_real_vs_recorded": "+0.4%",
+  "prompt_tuning_padded_vs_recorded": "+0.8%",
+  "rule": "both within 2% before the split is read"
+ },
+ "reading": [
+  "Base model with no adapter ('real'): 1.038 (perplexity 2.8). LoRA: 0.543 (1.7). Prompt tuning: 1.427 (4.2), worse than the base model.",
+  "On the 18 pairs not in training: base 1.037 (2.8), LoRA 0.582 (1.8), prompt tuning 1.425 (4.2).",
+  "The recorded 0.54 vs 2.98 (5.5x) compares LoRA under 'real' with prompt tuning under 'padded'; under one definition LoRA vs prompt tuning is 2.6x, but the meaningful comparison is against the base model: LoRA lowers perplexity from 2.8 to 1.7 (2.8 to 1.8 on unseen pairs), prompt tuning raises it.",
+  "Why prompt tuning ended worse than the base model is not tested: its training loss was mostly padding positions (05b), which may have pulled it toward predicting padding; one run, one learning rate.",
+  "18 pairs is a small sample: a check, not a replacement for a re-trained split."
+ ]
+}

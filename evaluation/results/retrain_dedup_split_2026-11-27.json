@@ -1,0 +1,34 @@
+{
+ "what": "Validation loss of LoRA and prompt tuning re-trained on a split where no instruction is in both training and validation, three seeds each, plus the base model with no adapter (scripts/retrain_dedup_split.py)",
+ "run": {
+  "dates": "2026-11-24 to 2026-11-27 Paris, several free-tier Colab sessions; prompt_tuning seeds 1 and 2 resumed from their epoch checkpoints after a runtime was lost",
+  "where": "Google Colab free tier, Tesla T4, 4-bit NF4 base with FP16 compute, train batch 2",
+  "base_model": "unsloth/Llama-3.2-3B (weight files byte-identical to meta-llama/Llama-3.2-3B by LFS sha256)",
+  "env": {"torch": "2.14.1+cu130", "transformers": "5.22.1", "peft": "0.21.2", "bitsandbytes": "0.50.2"},
+  "provenance": "methods block copied from summary.json written by the script to the Colab Drive output folder (2026-11-27 16:25 UTC); per-run times from that folder's run.log"
+ },
+ "split": {
+  "split_id": "48ba5d633c19",
+  "rule": "the committed 1,000 rows are 534 distinct pairs; 100 instructions (split seed 42) go to validation, one row each, and every training row whose instruction is one of them is dropped",
+  "train_rows": 815,
+  "val_rows": 100
+ },
+ "definitions": {
+  "val_loss": "eval_unseen_pairs 'real': loss over the text's own tokens, padding masked, token-weighted over the 100 validation rows",
+  "final_model": "the model after the last epoch is scored; no checkpoint is picked on validation",
+  "learning_rates": {"lora": 2e-4, "prompt_tuning": 3e-4},
+  "seeds": [0, 1, 2]
+ },
+ "methods": {
+  "base": {"runs": 1, "val_loss": [1.105246898722234], "mean": 1.105246898722234, "sd": null, "perplexity_of_mean": 3.0199700035020487},
+  "lora": {"runs": 3, "val_loss": [0.6821713676594203, 0.6833268409914105, 0.6799204367060258], "mean": 0.6818062151189522, "sd": 0.001732310544397175, "perplexity_of_mean": 1.9774462017750352},
+  "prompt_tuning": {"runs": 3, "val_loss": [1.2975660876003188, 1.3054483321514114, 1.2599434880729368], "mean": 1.2876526359415557, "sd": 0.024318307948838616, "perplexity_of_mean": 3.6242690838745357}
+ },
+ "derived": {
+  "prompt_tuning_mean_over_lora_mean": 1.889,
+  "lora_mean_minus_base": -0.423,
+  "prompt_tuning_mean_minus_base": 0.182,
+  "note": "prompt tuning's validation loss is above the base model's in all three seeds"
+ },
+ "replaces": "the README's '5.5x lower validation loss (0.54 vs 2.98)', which compared one run each under two different loss definitions (padding counted for prompt tuning) on a split where 82 of 100 validation rows were also in training (evaluation/results/unseen_pairs_2026-11-23.json)"
+}
