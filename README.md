@@ -27,7 +27,7 @@ What the table does not have: the validation loss of the base model with no adap
 
 - **Re-trained on a de-duplicated split, three seeds each, LoRA cut validation perplexity from 3.02 (base model, no adapter) to 1.98.** Prompt Tuning ended worse than the base (3.62) in all three runs. The 0.54 vs 2.98 in the table above is the original single run. 82 of its 100 validation pairs were also in training, and the two notebooks scored loss differently (Prompt Tuning counted padding), so it is not a like-for-like comparison. Details in the next section.
 - **Single-epoch DPO trained in ~2 minutes at 4.7 GB peak memory** (540 training pairs, beta=0.1). Held-out DPO loss reached 0.55, down from the 0.693 (ln 2) it starts at when the policy equals the reference. This is a preference loss, not comparable to SFT's 0.54 cross-entropy.
-- **Data pipeline is fully materialized in-repo**: 1,500 generated pairs → 1,258 passed the 6-filter QC (83.9% pass rate, mean quality score 0.88) → top 1,000 kept → 600 preference pairs whose reward margins (mean 1.78, min 0.53) all clear the 0.5 selection gate.
+- **Data pipeline is fully materialized in-repo**: 1,500 generated pairs → 1,258 passed the 6-filter QC (83.9% pass rate, mean quality score 0.91 among them) → top 1,000 kept → 600 preference pairs whose reward margins (mean 1.78, min 0.53) all clear the 0.5 selection gate.
 - **Fine-tuning changed response behavior** (measured over the 10 qualitative probes in `evaluation/results/evaluation_summary.json`): DPO responses are +21% longer (139.6 vs 115.8 words), use +67% more unique words, and pack content into 36% fewer sentences (counted as `.`, `!`, `?` marks) than the base model.
 
 ![Efficiency comparison](./evaluation/figures/efficiency_comparison.png)
@@ -51,6 +51,22 @@ Free Colab T4, 4-bit NF4 base with FP16 compute (the original runs used an A100 
 - LoRA's three runs nearly coincide, so the gain over the base model is not seed luck.
 - Prompt Tuning was worse than the untuned base in every run. In the seed-2 run, its training loss (mean 1.255) also stayed above the base model's validation loss (1.105), so this is not overfitting. In this setup (20 random-init virtual tokens, learning rate 3e-4, 3 epochs) it never reached the base model's level. Other inits and learning rates were not tried.
 - The loss ratio between the two methods is 1.9x, not the 5.5x the original run suggested.
+
+### What the set itself holds (December 2026)
+
+The filters look at one pair at a time. `scripts/audit_set.py` counts over the whole set, and two problems show up that no filter reports (`evaluation/results/set_audit.json`):
+
+| Count | Generated (1,500) | Kept (1,000) |
+|---|---|---|
+| Distinct prompts | 800 | 534 |
+| Distinct prompts that open with "Step 1" | 567 (70.9%) | 378 (70.8%) |
+
+- **The copies come from resuming, not from the model.** Notebook 02 sets the seed to 42 each time it starts and then continues from the checkpoint, so a new Colab session generated the same pairs again.
+- **Most prompts are worked solutions, not questions.** With an empty user turn the generator often opens with a Markdown heading and solves a problem nobody asked. The Magpie authors' script for Llama 3.1 blocks `#` as the first token; notebook 02 does not.
+- **The filters score such rows high.** Row 103 of `data/raw/instructions_raw.json` is a full solution with a wrong final answer (1243; the divisors of 1001 sum to 1344). The reply confirms it, the score is 0.91, and the row is in the training file three times.
+- **One answer format takes over.** "Step 1" is in 404 of the 900 SFT training answers. On the 10 probes it appears in 9 SFT answers and 7 DPO answers, and in 0 of the base model's.
+
+Not fixed yet: the data files, and the adapters trained on them, are unchanged.
 
 ### Not measured: standard benchmarks
 
@@ -140,7 +156,7 @@ Llama-3.1-8B-Instruct   6 rule-based filters   4 temperatures        LoRA r=8   
 ```
 
 - **Magpie generation**: the chat template is sent with an empty user turn; the instruct model generates *both* the instruction and the response. No seed data, no API costs.
-- **Quality filtering** (run inline in notebook 03; the same class and weights are in `src/filtering/quality_filter.py`): six rule-based checks — length, language, repetition, format, toxicity, content quality — combined as a weighted score (weights 0.15/0.10/0.20/0.15/0.15/0.25, threshold 0.5). Failure breakdown from `evaluation/results/filtering_stats.json`: repeated phrases 156, too short 76, harmful content 5, refusals 5.
+- **Quality filtering** (run inline in notebook 03; `src/filtering/quality_filter.py` has the same six checks and weights but fails a phrase repeated more than 3 times where the notebook allows 8, and passes 659 of the 1,500): six rule-based checks — length, language, repetition, format, toxicity, content quality — combined as a weighted score (weights 0.15/0.10/0.20/0.15/0.15/0.25, threshold 0.5). Failure breakdown from `evaluation/results/filtering_stats.json`: repeated phrases 156, too short 76, harmful content 5, refusals 5.
 - **Preference generation** (notebook 04; `src/preference/preference_generator.py` is a module version that takes the number of responses from `config.json`): sample 4 responses per instruction at temperatures 0.6–1.2, score each with `OpenAssistant/reward-model-deberta-v3-large-v2`, keep best-vs-worst pairs only when the reward margin is ≥ 0.5.
 - **Training**: LoRA (r=8, alpha=16, dropout 0.05, all 7 linear projections) and Prompt Tuning (20 virtual tokens) on the same 900/100 split; DPO (beta=0.1, lr 5e-5, single epoch) on the 540/60 preference split, with the frozen SFT model as reference.
 
@@ -165,8 +181,8 @@ Synthetic-Instruction-Tuner/
 1. **Adapter capacity dominated at 3B scale.** Prompt Tuning's 61K parameters could not fit the instruction distribution. On the de-duplicated split it ended worse than the untuned base in all three seeds (perplexity 3.62 vs 3.02), while LoRA reached 1.98 with a run-to-run loss sd of 0.002. On this data, LoRA's extra 12.1M parameters were worth it.
 2. **DPO is cheap once you have SFT.** One epoch over 540 preference pairs took 34 optimizer steps (~2 min) and the lowest peak memory of all three methods (4.7 GB with 4-bit dual-model loading). Its 0.55 is DPO loss on 60 held-out pairs, a different quantity from SFT's 0.54 cross-entropy.
 3. **The margin gate was enforced.** Requiring reward margin ≥ 0.5 yielded pairs with mean margin 1.78, and the committed `preference_data.json` shows a minimum margin of 0.53. Rejected candidates were not kept, so how much the gate changed the data is not measured.
-4. **Rule-based filters found the main failure mode of synthetic data.** 83.9% of Magpie outputs passed six interpretable filters; the dominant failure mode was phrase repetition (156 of 242 failures), not toxicity (5). Whether training on unfiltered data would have scored worse was not tested.
-5. **Fine-tuning changed style measurably even with 1,000 samples**: longer, denser, lexically richer responses on the 10 qualitative probes (+21% length, +67% unique words, −36% sentence count for DPO vs base).
+4. **Rule-based filters caught broken text, not a broken set.** 83.9% of Magpie outputs passed six interpretable filters; the most common failure was phrase repetition (156 of 242 failures), not toxicity (5). They do not count copies, and none of them can reject a prompt that is not a question (see "What the set itself holds"). Whether training on unfiltered data would have scored worse was not tested.
+5. **Fine-tuning changed style measurably even with 1,000 samples**: longer, denser, lexically richer responses on the 10 qualitative probes (+21% length, +67% unique words, −36% sentence count for DPO vs base). "Step 1", the opening of most training prompts, appears in 9 of 10 SFT answers and in none of the base model's.
 
 ![SFT training curves](./evaluation/figures/sft_training_curves.png)
 
@@ -183,7 +199,9 @@ More depth — filter design, Magpie template mechanics, hyperparameter rational
 
 ## Limitations
 
-- **No base-model validation loss and one run per method** — the losses compare the three methods with each other, and no run was repeated with another seed.
+- **The first runs have no base-model loss and one seed each.** The November 2026 retrain adds both for LoRA and Prompt Tuning, not for DPO.
+- **The training data is not cleaned yet**: copies and solution-style prompts are still in it (see "What the set itself holds").
+- **The DPO hold-out is not clean**: 43 of its 60 prompts are also in DPO training.
 - **No measured standard-benchmark scores yet** — see "Not measured: standard benchmarks" above. `lm-eval` is installed by the notebooks but was never run; the qualitative evaluation covers only 10 probes.
 - **Colab-native notebooks**: paths in `config.json` point at Google Drive; local execution needs edits.
 - **Prompt-tuning adapter weights not committed** (excluded by `.gitignore`); only SFT and DPO adapters ship with the repo.

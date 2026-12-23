@@ -1,0 +1,24 @@
+{
+  "generated": {
+    "rows": 1500,
+    "distinct_prompts": 800,
+    "open_with_step_1": 567,
+    "share": 0.709
+  },
+  "kept": {
+    "rows": 1000,
+    "distinct_prompts": 534,
+    "open_with_step_1": 378,
+    "share": 0.708
+  },
+  "sft_val_prompts_also_in_train": 82,
+  "dpo_val_prompts_also_in_train": 43,
+  "sft_train_rows": 900,
+  "sft_train_answers_in_step_1_format": 404,
+  "probe_answers_in_step_1_format": {
+    "base": 0,
+    "sft": 9,
+    "dpo": 7
+  },
+  "probes": 10
+}

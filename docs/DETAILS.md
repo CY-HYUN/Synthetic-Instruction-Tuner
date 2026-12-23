@@ -39,10 +39,10 @@ A sample passes when no filter hard-fails and the weighted score ≥ 0.5 (`min_q
 
 - 1,500 in → **1,258 passed (83.9%)**, 242 failed
 - Failure reasons: repeated phrases 156, response too short 76, potentially harmful content 5, refusals 5
-- Quality score over passing samples: mean 0.88, median 0.90, min 0.66
+- Quality score over all 1,500 samples: mean 0.88, median 0.90, min 0.66; over the 1,258 that passed: mean 0.91, min 0.83
 - The top 1,000 by score were kept → `data/filtered/instructions_filtered.json` / `sft_data.json`, split 900/100 into `sft_train.json` / `sft_val.json`
 
-Takeaway: for synthetic data at this scale, cheap interpretable filters were sufficient; degeneration (phrase loops) is the dominant failure mode of template-only generation, not toxicity.
+Takeaway: these filters catch broken text, mostly phrase loops, inside a single pair. They cannot see copies, or prompts that are really solutions; `scripts/audit_set.py` counts those (README, "What the set itself holds").
 
 ## 3. Preference Pair Generation (notebook 04, `src/preference/preference_generator.py`)
 
