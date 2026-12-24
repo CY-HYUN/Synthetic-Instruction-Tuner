@@ -77,8 +77,8 @@ All from `config.json` and `models/*/final/training_config.json` (committed).
 
 - 20 virtual tokens, random init, 61,440 trainable params (0.003%)
 - 3 epochs, lr 3e-4, same data and effective batch as LoRA
-- `SFTTrainer` does not support `PromptTuningConfig`, so notebook 05b uses a plain `Trainer` with `DataCollatorForLanguageModeling`
-- **Result**: avg train loss 5.22, **val loss 2.98** (best checkpoint; `models/prompt_tuning/checkpoint/checkpoint-114/trainer_state.json` shows the full curve: train loss 10.46 at step 1 → 2.97 at step 110, still far above LoRA's plateau)
+- `SFTTrainer` does not support `PromptTuningConfig`, so notebook 05b uses a plain `Trainer` with `DefaultDataCollator`. Every example is padded to 2,048 tokens and the labels keep the padding
+- **Result**: avg train loss 5.22, **val loss 2.98** (best checkpoint; `models/prompt_tuning/checkpoint/checkpoint-114/trainer_state.json` shows the full curve: train loss 10.46 at step 1 → 2.97 at step 110). This loss includes the padding positions, so it cannot be compared with LoRA's
 
 ### DPO (notebook 06)
 

@@ -49,7 +49,7 @@ The 1,000 kept pairs hold only 534 distinct instructions, and the original 900/1
 Free Colab T4, 4-bit NF4 base with FP16 compute (the original runs used an A100 with BF16). Source: `evaluation/results/retrain_dedup_split_2026-11-27.json`.
 
 - LoRA's three runs nearly coincide, so the gain over the base model is not seed luck.
-- Prompt Tuning was worse than the untuned base in every run. In the seed-2 run, its training loss (mean 1.255) also stayed above the base model's validation loss (1.105), so this is not overfitting. In this setup (20 random-init virtual tokens, learning rate 3e-4, 3 epochs) it never reached the base model's level. Other inits and learning rates were not tried.
+- Prompt Tuning was worse than the untuned base in every run. In the seed-2 run, its training loss (mean 1.255 over the last two epochs) also stayed above the base model's validation loss (1.105), so this is not overfitting. In this setup (20 random-init virtual tokens, learning rate 3e-4, 3 epochs) it never reached the base model's level. Other inits and learning rates were not tried.
 - The loss ratio between the two methods is 1.9x, not the 5.5x the original run suggested.
 
 ### What the set itself holds (December 2026)
@@ -178,7 +178,7 @@ Synthetic-Instruction-Tuner/
 
 ## Key Findings
 
-1. **Adapter capacity dominated at 3B scale.** Prompt Tuning's 61K parameters could not fit the instruction distribution. On the de-duplicated split it ended worse than the untuned base in all three seeds (perplexity 3.62 vs 3.02), while LoRA reached 1.98 with a run-to-run loss sd of 0.002. On this data, LoRA's extra 12.1M parameters were worth it.
+1. **In this setup LoRA helped and prompt tuning did not.** On the de-duplicated split LoRA reached perplexity 1.98 against 3.02 for the untuned base, with a run-to-run loss sd of 0.002. Prompt tuning ended worse than the base in all three seeds (3.62). Its 20 vectors started from random values and trained for 102 steps at a learning rate of 3e-4, so this is a result about that recipe. It does not show that 61K parameters are too few.
 2. **DPO is cheap once you have SFT.** One epoch over 540 preference pairs took 34 optimizer steps (~2 min) and the lowest peak memory of all three methods (4.7 GB with 4-bit dual-model loading). Its 0.55 is DPO loss on 60 held-out pairs, a different quantity from SFT's 0.54 cross-entropy.
 3. **The margin gate was enforced.** Requiring reward margin ≥ 0.5 yielded pairs with mean margin 1.78, and the committed `preference_data.json` shows a minimum margin of 0.53. Rejected candidates were not kept, so how much the gate changed the data is not measured.
 4. **Rule-based filters caught broken text, not a broken set.** 83.9% of Magpie outputs passed six interpretable filters; the most common failure was phrase repetition (156 of 242 failures), not toxicity (5). They do not count copies, and none of them can reject a prompt that is not a question (see "What the set itself holds"). Whether training on unfiltered data would have scored worse was not tested.
@@ -209,4 +209,8 @@ More depth — filter design, Magpie template mechanics, hyperparameter rational
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+Code: MIT, see [LICENSE](LICENSE).
+
+The 1,000 instruction pairs (`data/filtered/sft_*.json`): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). They were generated with Llama-3.1-8B-Instruct, so Meta's [Llama 3.1 Community License](https://www.llama.com/llama3_1/license/) applies to their use as well.
+
+Built with Llama.
