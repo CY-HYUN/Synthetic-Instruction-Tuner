@@ -46,7 +46,7 @@ The 1,000 kept pairs hold only 534 distinct instructions, and the original 900/1
 | **LoRA** (r=8) | 3 | **0.682** (0.002) | **1.98** |
 | Prompt Tuning (20 tokens) | 3 | 1.288 (0.024) | 3.62 |
 
-Free Colab T4, 4-bit NF4 base with FP16 compute (the original runs used an A100 with BF16). Source: `evaluation/results/retrain_dedup_split_2026-11-27.json`.
+Free Colab T4, 4-bit NF4 base with FP16 compute (the original runs used an A100 with BF16). Source: `evaluation/results/retrain_dedup_split_2026-11-27.json`; the per-run files, the log and the trained prompts are in [the folder of the same name](evaluation/results/retrain_dedup_split_2026-11-27/).
 
 - LoRA's three runs nearly coincide, so the gain over the base model is not seed luck.
 - Prompt Tuning was worse than the untuned base in every run. In the seed-2 run, its training loss (mean 1.255 over the last two epochs) also stayed above the base model's validation loss (1.105), so this is not overfitting. In this setup (20 random-init virtual tokens, learning rate 3e-4, 3 epochs) it never reached the base model's level. Other inits and learning rates were not tried.

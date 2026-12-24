@@ -1,0 +1,19 @@
+{
+ "run": "base",
+ "method": "base",
+ "seed": null,
+ "split_id": "48ba5d633c19",
+ "val_rows": 100,
+ "val_tokens": 46617,
+ "val_loss": 1.105246898722234,
+ "val_perplexity": 3.0199700035020487,
+ "seconds": 80,
+ "env": {
+  "gpu": "Tesla T4",
+  "torch": "2.14.1+cu130",
+  "base_model": "unsloth/Llama-3.2-3B",
+  "transformers": "5.22.1",
+  "peft": "0.21.2",
+  "bitsandbytes": "0.50.2"
+ }
+}

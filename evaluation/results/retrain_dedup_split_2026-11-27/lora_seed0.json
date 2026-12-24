@@ -1,0 +1,29 @@
+{
+ "run": "lora_seed0",
+ "method": "lora",
+ "seed": 0,
+ "split_id": "48ba5d633c19",
+ "val_rows": 100,
+ "val_tokens": 46617,
+ "val_loss": 0.6821713676594203,
+ "val_perplexity": 1.978168403128057,
+ "seconds": 2939,
+ "train_loss": 0.6281505823135376,
+ "steps": 102,
+ "log": {
+  "train_runtime": 2863.609,
+  "train_samples_per_second": 0.854,
+  "train_steps_per_second": 0.036,
+  "total_flos": 2.373370166716416e+16,
+  "train_loss": 0.6281505823135376,
+  "epoch": 3.0
+ },
+ "env": {
+  "gpu": "Tesla T4",
+  "torch": "2.14.1+cu130",
+  "base_model": "unsloth/Llama-3.2-3B",
+  "transformers": "5.22.1",
+  "peft": "0.21.2",
+  "bitsandbytes": "0.50.2"
+ }
+}
